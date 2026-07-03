@@ -121,7 +121,7 @@ if(isset($_SESSION['is_login']) && $_SESSION['is_login'] == 'Y'){
             formData.append('email', email);
             formData.append('password', password);
 
-            fetch('api/login/cek_login', {
+            fetch('api/login/cek_login.php', {
                 method: 'POST',
                 body: formData // Body menggunakan FormData, header otomatis menyesuaikan
             })

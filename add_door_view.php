@@ -32,7 +32,7 @@
         const btnText = document.getElementById('submitText');
                 
         const doorId = document.getElementById('id_door').value;
-        const targetApi = doorId ? 'api/doors/update_door' : 'api/doors/save_door';
+        const targetApi = doorId ? 'api/doors/update_door.php' : 'api/doors/save_door.php';
 
         btn.disabled = true;
         spinner.classList.remove('d-none');

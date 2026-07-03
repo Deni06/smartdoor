@@ -106,7 +106,7 @@ if ($result) {
         const myModal = new bootstrap.Modal(document.getElementById('dynamicModal'));
         myModal.show();
 
-        fetch('add_user_view')
+        fetch('add_user_view.php')
             .then(response => response.text())
             .then(html => {
                 $("#modalContent").html(html);                
@@ -134,13 +134,13 @@ if ($result) {
         const formData = new FormData();
         formData.append('id', id);
 
-        fetch('api/users/get_user_detail', {
+        fetch('api/users/get_user_detail.php', {
             method: 'POST',
             body: formData
         })
         .then(response => response.json())
         .then(result => {
-            if (result.success) {                
+            if (result.success) {
                 fetch('add_user_view.php')
                     .then(res => res.text())
                     .then(html => {
@@ -184,11 +184,11 @@ if ($result) {
         const formData = new FormData();
         formData.append('id', id);
 
-        fetch('api/users/get_user_detail', { method: 'POST', body: formData })
+        fetch('api/users/get_user_detail.php', { method: 'POST', body: formData })
         .then(response => response.json())
         .then(result => {
             if (result.success) {
-                fetch('change_password_view')
+                fetch('change_password_view.php')
                     .then(res => res.text())
                     .then(html => {
                         $("#modalContent").html(html);
@@ -220,7 +220,7 @@ if ($result) {
                 formData.append('id_user', id);
                 formData.append('status', targetStatus);
 
-                fetch('api/users/change_status_user', {
+                fetch('api/users/change_status_user.php', {
                     method: 'POST',
                     body: formData
                 })

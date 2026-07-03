@@ -94,7 +94,7 @@ $doors = $res_door ? mysqli_fetch_all($res_door, MYSQLI_ASSOC) : [];
         const btnText = document.getElementById('submitText');
                 
         const userId = document.getElementById('id_user').value;
-        const targetApi = userId ? 'api/users/update_user' : 'api/users/save_user';
+        const targetApi = userId ? 'api/users/update_user.php' : 'api/users/save_user.php';
 
         if (!userId) {
             const password = document.getElementById('password');

@@ -54,7 +54,7 @@ session_start();
         
         const formData = new FormData(form);        
 
-        fetch('api/users/change_password_user', {
+        fetch('api/users/change_password_user.php', {
             method: 'POST',
             body: formData
         })

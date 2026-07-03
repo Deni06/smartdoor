@@ -1,0 +1,83 @@
+# Deployment app "deni" (smartdoor-web) di namespace "default" -- REUSE
+# MySQL & Mosquitto yang sudah dideploy Ansible di namespace yang sama
+# (mysql-service / mosquitto-service), bukan database/broker terpisah.
+# Nama Deployment/Service di sini HARUS persis "smartdoor-web" /
+# "smartdoor-web-service" supaya Ingress yang dikelola Ansible
+# (templates/ingress.yaml.j2, var smartdoor_app_service_name di
+# inventory.ini) otomatis mengarah ke pod ini -- tidak perlu bikin
+# Ingress sendiri di sini.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: smartdoor-web
+  namespace: default
+  labels:
+    app: smartdoor-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: smartdoor-web
+  template:
+    metadata:
+      labels:
+        app: smartdoor-web
+    spec:
+      imagePullSecrets:
+        - name: gcp-artifact-registry
+      containers:
+        - name: smartdoor-web
+          image: asia-southeast1-docker.pkg.dev/pt-ah-442413/production-frontend-pt/deni:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+          env:
+            - name: MYSQL_HOST
+              value: "mysql-service.default.svc.cluster.local"
+            - name: MYSQL_USER
+              value: "smartdoor"
+            - name: MYSQL_DATABASE
+              value: "smartdoor_db"
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: smartdoor-web-secret
+                  key: MYSQL_PASSWORD
+            - name: MQTT_HOST
+              value: "mosquitto-service.default.svc.cluster.local"
+            - name: MQTT_PORT
+              value: "1883"
+            - name: MQTT_USERNAME
+              value: "admin_pintu"
+            - name: MQTT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: smartdoor-web-secret
+                  key: MQTT_PASSWORD
+            - name: MQTT_WS_HOST
+              value: "smartdoor.ahmadtechsolusindo.id"
+            - name: MQTT_WS_PORT
+              value: "443"
+            - name: MQTT_WS_PATH
+              value: "/mqtt"
+            - name: MQTT_WS_USE_SSL
+              value: "1"
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 15
+            periodSeconds: 20

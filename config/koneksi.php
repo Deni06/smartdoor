@@ -1,12 +1,16 @@
 <?php
-$server   = "sql304.infinityfree.com";
-$username = "if0_42120020";
-$password = "";
-$nama_db  = "if0_42120020_smartdoor";
+// Konfigurasi Database -- pakai environment variable (diisi k8s Secret/env
+// saat deploy), fallback ke nilai dev lokal kalau env var tidak ada.
+$server   = getenv('MYSQL_HOST') ?: 'localhost';
+$username = getenv('MYSQL_USER') ?: 'root';
+$password = getenv('MYSQL_PASSWORD') ?: '';
+$nama_db  = getenv('MYSQL_DATABASE') ?: 'smartdoor_db';
 
-$koneksi = mysqli_connect($server,$username,$password,$nama_db);
+$koneksi = mysqli_connect($server, $username, $password, $nama_db);
 
-if(!$koneksi){
-	die("Koneksi Gagal") . mysqli_error();
+if (!$koneksi) {
+	die("Koneksi Database Gagal: " . mysqli_connect_error());
 }
+
+mysqli_set_charset($koneksi, "utf8mb4");
 ?>

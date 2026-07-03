@@ -1,7 +1,16 @@
-<?php 
-include('includes/header.php'); 
-include('includes/sidebar.php'); 
-require_once('config/koneksi.php'); 
+<?php
+include('includes/header.php');
+include('includes/sidebar.php');
+require_once('config/koneksi.php');
+
+// Konfigurasi MQTT WebSocket utk dashboard (browser).
+// Default-nya domain saat ini + path /mqtt (lihat Ingress: rute ke mosquitto-service:9001).
+$mqtt_ws_host    = getenv('MQTT_WS_HOST') ?: $_SERVER['HTTP_HOST'];
+$mqtt_ws_port    = (int)(getenv('MQTT_WS_PORT') ?: 443);
+$mqtt_ws_path    = getenv('MQTT_WS_PATH') ?: '/mqtt';
+$mqtt_ws_use_ssl = getenv('MQTT_WS_USE_SSL') !== '0';
+$mqtt_username   = getenv('MQTT_USERNAME') ?: 'admin_pintu';
+$mqtt_password   = getenv('MQTT_PASSWORD') ?: '12345678';
 
 $doors = [];
 
@@ -145,7 +154,7 @@ if ($stmt_doors) {
                 formData.append('action', actionValue);
 
                 // Kirim API
-                fetch('api/doors/control_door', {
+                fetch('api/doors/control_door.php', {
                     method: 'POST',
                     body: formData
                 })
@@ -178,12 +187,14 @@ if ($stmt_doors) {
     // ==========================================
     // 2. FUNGSI KONEKSI MQTT (WEBSOCKETS)
     // ==========================================
-    const mqttServer = "103.127.132.111";
-    const mqttPort = 9001; 
+    const mqttServer = "<?= htmlspecialchars($mqtt_ws_host, ENT_QUOTES) ?>";
+    const mqttPort = <?= (int)$mqtt_ws_port ?>;
+    const mqttPath = "<?= htmlspecialchars($mqtt_ws_path, ENT_QUOTES) ?>";
+    const mqttUseSSL = <?= $mqtt_ws_use_ssl ? 'true' : 'false' ?>;
     const mqttClientId = "dashboard_web_" + Math.random().toString(16).substr(2, 8);
     const connectionIndicator = document.getElementById('mqtt-connection-status');
 
-    const mqttClient = new Paho.MQTT.Client(mqttServer, mqttPort, mqttClientId);
+    const mqttClient = new Paho.MQTT.Client(mqttServer, mqttPort, mqttPath, mqttClientId);
 
     mqttClient.onConnectionLost = function (responseObject) {
         if (responseObject.errorCode !== 0) {
@@ -230,8 +241,9 @@ if ($stmt_doors) {
 
     function connectMQTT() {
         mqttClient.connect({
-            userName: "admin_pintu",
-            password: "12345678",
+            useSSL: mqttUseSSL,
+            userName: "<?= htmlspecialchars($mqtt_username, ENT_QUOTES) ?>",
+            password: "<?= htmlspecialchars($mqtt_password, ENT_QUOTES) ?>",
             onSuccess: function () {
                 console.log("MQTT WebSocket Terhubung!");
                 connectionIndicator.className = "badge bg-success text-white py-2 px-3 shadow-sm rounded-pill";

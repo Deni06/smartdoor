@@ -53,11 +53,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // ==========================================
         // 3. KIRIM KE MQTT BROKER
         // ==========================================
-        $server     = '172.31.13.207';   
-        $port       = 1883;               
-        $username   = 'admin_pintu';                 
-        $password   = '12345678';                 
-        $client_id  = 'backend_ta_' . uniqid(); 
+        $server     = getenv('MQTT_HOST') ?: 'mosquitto-service.default.svc.cluster.local';
+        $port       = (int)(getenv('MQTT_PORT') ?: 1883);
+        $username   = getenv('MQTT_USERNAME') ?: 'admin_pintu';
+        $password   = getenv('MQTT_PASSWORD') ?: '12345678';
+        $client_id  = 'backend_ta_' . uniqid();
 
         $mqtt = new Bluerhinos\phpMQTT($server, $port, $client_id);
 
@@ -73,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt_log = mysqli_prepare($koneksi, $sql_log);
             
             if ($stmt_log) {
-                mysqli_stmt_bind_param($stmt_log, "iis", $id_door, $user_id, $action_text);
+                mysqli_stmt_bind_param($stmt_log, "iii", $id_door, $user_id, $action);
                 mysqli_stmt_execute($stmt_log);
                 mysqli_stmt_close($stmt_log);
             }

@@ -100,7 +100,7 @@ if ($result) {
         const myModal = new bootstrap.Modal(document.getElementById('dynamicModal'));
         myModal.show();
 
-        fetch('add_door_view')
+        fetch('add_door_view.php')
             .then(response => response.text())
             .then(html => {
                 $("#modalContent").html(html);                
@@ -123,14 +123,14 @@ if ($result) {
         const formData = new FormData();
         formData.append('id', id);
 
-        fetch('api/doors/get_door_detail', {
+        fetch('api/doors/get_door_detail.php', {
             method: 'POST',
             body: formData
         })
         .then(response => response.json())
         .then(result => {
-            if (result.success) {                
-                fetch('add_door_view')
+            if (result.success) {
+                fetch('add_door_view.php')
                     .then(res => res.text())
                     .then(html => {
                         $("#modalContent").html(html);
@@ -170,7 +170,7 @@ if ($result) {
                 formData.append('id', id);
                 formData.append('status', targetStatus);
 
-                fetch('api/doors/change_status_door', {
+                fetch('api/doors/change_status_door.php', {
                     method: 'POST',
                     body: formData
                 })

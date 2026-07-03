@@ -1,0 +1,14 @@
+# Nama Service HARUS "smartdoor-web-service" (sesuai smartdoor_app_service_name
+# di inventory.ini Ansible) supaya Ingress otomatis mengarah ke sini.
+apiVersion: v1
+kind: Service
+metadata:
+  name: smartdoor-web-service
+  namespace: default
+spec:
+  selector:
+    app: smartdoor-web
+  ports:
+    - port: 80
+      targetPort: 80
+  type: ClusterIP

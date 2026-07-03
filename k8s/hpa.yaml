@@ -1,0 +1,22 @@
+# maxReplicas dibatasi 1 sesuai keputusan biaya (lihat app_cpu_*/app_mem_*
+# di inventory.ini Ansible) -- butuh metrics-server (sudah include default
+# di K3s) supaya HPA bisa baca metrik CPU.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: smartdoor-web-hpa
+  namespace: default
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: smartdoor-web
+  minReplicas: 1
+  maxReplicas: 1
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 80
