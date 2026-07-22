@@ -1,7 +1,7 @@
-<?php
-include('includes/header.php');
-include('includes/sidebar.php');
-require_once('config/koneksi.php');
+<?php 
+include('includes/header.php'); 
+include('includes/sidebar.php'); 
+require_once('config/koneksi.php'); 
 
 // Konfigurasi MQTT WebSocket utk dashboard (browser).
 // Default-nya domain saat ini + path /mqtt (lihat Ingress: rute ke mosquitto-service:9001).
@@ -12,181 +12,108 @@ $mqtt_ws_use_ssl = getenv('MQTT_WS_USE_SSL') !== '0';
 $mqtt_username   = getenv('MQTT_USERNAME') ?: 'admin_pintu';
 $mqtt_password   = getenv('MQTT_PASSWORD') ?: '12345678';
 
-$doors = [];
+$devices = [];
 
-// Logika pengambilan data pintu
-if($_SESSION['is_admin'] == 1) {
-    $sql_doors = "SELECT d.* FROM door d WHERE d.status = '1'";
-}else{
-    $sql_doors = "SELECT d.* FROM door d INNER JOIN user_access ua ON 
-    d.id_door = ua.id_door AND ua.id_user = ? WHERE d.status = '1'";
+// Logika pengambilan data alat beserta tipe dan label dinamisnya
+if(isset($_SESSION['is_admin']) && $_SESSION['is_admin'] == 1) {
+    $sql_devices = "SELECT d.*, dt.label_on, dt.label_off, dt.type_name FROM device d 
+                    LEFT JOIN device_type dt ON d.id_type = dt.id_type 
+                    WHERE d.status = '1'";
+} else {
+    $sql_devices = "SELECT d.*, dt.label_on, dt.label_off, dt.type_name FROM device d 
+                    INNER JOIN user_access ua ON d.id_device = ua.id_device AND ua.id_user = ? 
+                    LEFT JOIN device_type dt ON d.id_type = dt.id_type 
+                    WHERE d.status = '1'";
 }
 
-$stmt_doors = mysqli_prepare($koneksi, $sql_doors);
-if ($stmt_doors) {
-    if($_SESSION['is_admin'] != 1) {
-        mysqli_stmt_bind_param($stmt_doors, "i", $_SESSION['user_id']);
+$stmt_devices = mysqli_prepare($koneksi, $sql_devices);
+if ($stmt_devices) {
+    if(!isset($_SESSION['is_admin']) || $_SESSION['is_admin'] != 1) {
+        mysqli_stmt_bind_param($stmt_devices, "i", $_SESSION['user_id']);
     }    
 
-    mysqli_stmt_execute($stmt_doors);
-    $res_doors = mysqli_stmt_get_result($stmt_doors);
-    $doors = mysqli_fetch_all($res_doors, MYSQLI_ASSOC);
-    mysqli_stmt_close($stmt_doors);
+    mysqli_stmt_execute($stmt_devices);
+    $res_devices = mysqli_stmt_get_result($stmt_devices);
+    $devices = mysqli_fetch_all($res_devices, MYSQLI_ASSOC);
+    mysqli_stmt_close($stmt_devices);
 }
 ?>
 
 <style>
-    .door-card {
+    .device-card {
         transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
         border: 1px solid rgba(0,0,0,0.08) !important;
-        background-color: #f0f4f8; 
+        border-radius: 15px;
     }
-    .door-card:hover {
+    .device-card:hover {
         transform: translateY(-5px);
-        box-shadow: 0 10px 20px rgba(0,0,0,0.12) !important;
-        background-color: #e2e8f0; 
+        box-shadow: 0 10px 20px rgba(0,0,0,0.08) !important;
     }
-    .status-box {
-        background-color: rgba(0, 0, 0, 0.03);
-        border: 1px solid rgba(0, 0, 0, 0.05);
-        transition: all 0.3s ease;
+    .status-dot {
+        width: 12px; height: 12px; border-radius: 50%; display: inline-block;
     }
 </style>
 
 <div class="main-content">
-    <div class="d-flex justify-content-between align-items-end mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center mb-4 gap-3">
         <div>
-            <h3 class="fw-bold m-0 text-dark">Dashboard Pintu</h3>            
+            <h3 class="fw-bold m-0">Dashboard Kendali</h3>
+            <p class="text-muted small mb-0">Pantau dan kendalikan perangkat cerdas Anda secara real-time.</p>
         </div>
-        <div id="mqtt-connection-status" class="badge bg-warning text-dark py-2 px-3 shadow-sm rounded-pill">
-            <span class="spinner-grow spinner-grow-sm me-1" role="status" aria-hidden="true"></span> Menghubungkan...
+        <div id="mqtt-connection-status" class="badge bg-secondary text-white py-2 px-3 shadow-sm rounded-pill">
+            <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Menghubungkan...
         </div>
     </div>
-    
+
     <div class="row g-4">
-        <?php if (count($doors) > 0): ?>
-            <?php foreach ($doors as $door): ?>
+        <?php if (count($devices) > 0): ?>
+            <?php foreach ($devices as $device): ?>
                 <div class="col-12 col-md-6 col-lg-4">
-                    <div class="card door-card p-4 h-100 shadow-sm rounded-4 d-flex flex-column">
-                        
+                    <div class="card device-card h-100 p-3">
                         <div class="d-flex justify-content-between align-items-start mb-3">
                             <div>
-                                <h5 class="fw-bold m-0 text-dark"><?= htmlspecialchars($door['door_name']) ?></h5>
-                                <span class="text-muted small d-flex align-items-center mt-1">
-                                    <i class="bi bi-geo-alt-fill text-primary me-1"></i> <?= htmlspecialchars($door['location']) ?>
-                                </span>
+                                <h5 class="fw-bold mb-1 text-dark"><?= htmlspecialchars($device['device_name']) ?></h5>
+                                <p class="text-muted small mb-0"><i class="bi bi-geo-alt-fill text-danger"></i> <?= htmlspecialchars($device['location']) ?></p>
                             </div>
-                            <span id="dot_<?= $door['id_door'] ?>" class="status-dot bg-secondary mt-1 flex-shrink-0" style="height:12px;width:12px;border-radius:50%; box-shadow: 0 0 8px rgba(108,117,125,0.6); transition: all 0.3s ease;"></span>
-                        </div>
-                        
-                        <hr class="mt-0 mb-3 border-secondary border-opacity-25">
-                        
-                        <div class="mb-4">
-                            <p class="text-muted small mb-2 fw-semibold">Status Kunci Saat Ini:</p>
-                            <div id="box_<?= $door['id_door'] ?>" class="status-box rounded-3 py-2 px-3 text-center">
-                                <h4 class="text-secondary fw-bold m-0 tracking-wide" id="status_teks_<?= $door['id_door'] ?>">
-                                    <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> MEMUAT...
-                                </h4>
+                            <div class="p-2 bg-light rounded-circle text-primary">
+                                <i class="bi bi-cpu fs-4"></i>
                             </div>
                         </div>
-                        
+
+                        <div class="status-box rounded-3 p-3 mb-4 d-flex align-items-center gap-3" 
+                             id="status-box-<?= $device['id_device'] ?>" 
+                             style="background-color: rgba(108, 117, 125, 0.1); border: 1px solid rgba(108, 117, 125, 0.2);">
+                            <div class="status-dot bg-secondary mt-1 flex-shrink-0" id="status-dot-<?= $device['id_device'] ?>"></div>
+                            <div>
+                                <p class="text-muted small mb-0 fw-semibold text-uppercase" style="font-size: 0.7rem; letter-spacing: 1px;">Status <?= htmlspecialchars($device['type_name'] ?? 'Perangkat') ?></p>
+                                <h6 class="text-secondary fw-bold m-0 tracking-wide" id="status-text-<?= $device['id_device'] ?>">MEMUAT...</h6>
+                            </div>
+                        </div>
+
                         <div class="mt-auto d-flex gap-2">
-                            <button class="btn btn-outline-success w-50 fw-bold py-2 rounded-3" onclick="openDoor(<?= $door['id_door'] ?>)">
-                                <i class="bi bi-unlock-fill me-1"></i> BUKA
+                            <button class="btn btn-outline-success w-50 fw-bold py-2 rounded-3" 
+                                    onclick="sendDeviceCommand(<?= $device['id_device'] ?>, 1, '<?= $device['label_on'] ?? 'AKTIFKAN' ?>')">
+                                <i class="bi bi-power me-1"></i> <?= htmlspecialchars($device['label_on'] ?? 'AKTIFKAN') ?>
                             </button>
-                            <button class="btn btn-danger w-50 fw-bold py-2 rounded-3 shadow-sm" onclick="lockDoor(<?= $door['id_door'] ?>)">
-                                <i class="bi bi-lock-fill me-1"></i> KUNCI
+                            <button class="btn btn-danger w-50 fw-bold py-2 rounded-3 shadow-sm" 
+                                    onclick="sendDeviceCommand(<?= $device['id_device'] ?>, 0, '<?= $device['label_off'] ?? 'MATIKAN' ?>')">
+                                <i class="bi bi-power me-1"></i> <?= htmlspecialchars($device['label_off'] ?? 'MATIKAN') ?>
                             </button>
                         </div>
-                        
                     </div>
                 </div>
             <?php endforeach; ?>
         <?php else: ?>
-            <div class="col-12">
-                <div class="alert alert-warning py-3 border-0 shadow-sm rounded-4 d-flex align-items-center">
-                    <i class="bi bi-exclamation-triangle-fill fs-3 text-warning me-3"></i>
-                    <div>
-                        <h6 class="fw-bold mb-1 text-dark">Akses Kosong</h6>
-                        <span class="small text-muted">Anda belum memiliki akses ke pintu mana pun, atau tidak ada pintu yang aktif saat ini. Silakan hubungi Administrator.</span>
-                    </div>
-                </div>
+            <div class="col-12 text-center py-5">
+                <h5 class="text-muted fw-bold">Tidak Ada Perangkat</h5>
+                <p class="text-muted small">Anda belum memiliki akses ke perangkat apapun atau perangkat sedang dinonaktifkan.</p>
             </div>
         <?php endif; ?>
     </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
-
+<script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js" type="text/javascript"></script>
 <script>
-    // ==========================================
-    // 1. FUNGSI KIRIM PERINTAH API DENGAN KONFIRMASI
-    // ==========================================
-    function sendDoorCommand(doorId, actionValue) {
-        // Tentukan teks dan warna berdasarkan tombol yang ditekan
-        const actionText = (actionValue === 1) ? 'MEMBUKA' : 'MENGUNCI';
-        const confirmColor = (actionValue === 1) ? '#198754' : '#dc3545'; // Hijau untuk Buka, Merah untuk Kunci
-
-        // Munculkan Pop-Up Konfirmasi
-        Swal.fire({
-            title: 'Konfirmasi Tindakan',
-            text: `Apakah Anda yakin ingin ${actionText} pintu ini?`,
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonColor: confirmColor,
-            cancelButtonColor: '#6c757d',
-            confirmButtonText: `Ya, ${actionText}!`,
-            cancelButtonText: 'Batal'
-        }).then((result) => {
-            // Jika user menekan tombol 'Ya'
-            if (result.isConfirmed) {
-                
-                // Tampilkan Loading
-                Swal.fire({
-                    title: 'Memproses...',
-                    text: `Mengirim instruksi ${actionText} ke pintu...`,
-                    allowOutsideClick: false,
-                    didOpen: () => { Swal.showLoading(); }
-                });
-
-                const formData = new FormData();
-                formData.append('id_door', doorId);
-                formData.append('action', actionValue);
-
-                // Kirim API
-                fetch('api/doors/control_door.php', {
-                    method: 'POST',
-                    body: formData
-                })
-                .then(response => response.json())
-                .then(data => {
-                    if (data.success) {
-                        Swal.fire({
-                            icon: 'success', title: 'Terkirim!', text: data.message, timer: 1500, showConfirmButton: false
-                        });
-                    } else {
-                        Swal.fire('Gagal!', data.message, 'error');
-                    }
-                })
-                .catch(error => {
-                    console.error('Fetch Error:', error);
-                    Swal.fire('Error', 'Gagal menghubungi server backend.', 'error');
-                });
-            }
-        });
-    }
-
-    function openDoor(doorId) { 
-        sendDoorCommand(doorId, 1); 
-    }
-    
-    function lockDoor(doorId) { 
-        sendDoorCommand(doorId, 0); 
-    }
-
-    // ==========================================
-    // 2. FUNGSI KONEKSI MQTT (WEBSOCKETS)
-    // ==========================================
     const mqttServer = "<?= htmlspecialchars($mqtt_ws_host, ENT_QUOTES) ?>";
     const mqttPort = <?= (int)$mqtt_ws_port ?>;
     const mqttPath = "<?= htmlspecialchars($mqtt_ws_path, ENT_QUOTES) ?>";
@@ -198,38 +125,38 @@ if ($stmt_doors) {
 
     mqttClient.onConnectionLost = function (responseObject) {
         if (responseObject.errorCode !== 0) {
-            console.warn("MQTT Terputus:", responseObject.errorMessage);
+            console.error("MQTT Terputus: " + responseObject.errorMessage);
             connectionIndicator.className = "badge bg-danger text-white py-2 px-3 shadow-sm rounded-pill";
-            connectionIndicator.innerHTML = '<i class="bi bi-x-circle-fill me-1"></i> Terputus (Mencoba ulang...)';
-            
-            setTimeout(connectMQTT, 5000); 
+            connectionIndicator.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> Terputus. Menghubungkan ulang...';
+            setTimeout(connectMQTT, 5000);
         }
     };
 
     mqttClient.onMessageArrived = function (message) {
         const topic = message.destinationName;
-        const payload = message.payloadString; 
+        const payload = message.payloadString;
         
-        const topicParts = topic.split('/');
-        const doorId = topicParts[topicParts.length - 1];
+        if (topic.startsWith("smartsystem/status/")) {
+            const deviceId = topic.split("/")[2]; 
+            const statusText = payload;
 
-        const textElement = document.getElementById('status_teks_' + doorId);
-        const boxElement = document.getElementById('box_' + doorId);
-        const dotElement = document.getElementById('dot_' + doorId);
+            const textElement = document.getElementById('status-text-' + deviceId);
+            const boxElement = document.getElementById('status-box-' + deviceId);
+            const dotElement = document.getElementById('status-dot-' + deviceId);
 
-        console.log("MASOKKKK");
-        
-        if (textElement && boxElement && dotElement) {
-            if (payload === "1") {
-                textElement.innerHTML = '<i class="bi bi-unlock-fill me-1"></i> TERBUKA';
+            if (!textElement || !boxElement || !dotElement) return;
+
+            if (statusText === "1") {
+                // Teks status diubah menjadi universal
+                textElement.innerText = "AKTIF / ON";
                 textElement.className = "text-success fw-bold m-0 tracking-wide";
                 boxElement.style.backgroundColor = "rgba(25, 135, 84, 0.1)"; 
                 boxElement.style.borderColor = "rgba(25, 135, 84, 0.2)";
                 dotElement.className = "status-dot bg-success mt-1 flex-shrink-0";
                 dotElement.style.boxShadow = "0 0 8px rgba(25,135,84,0.6)";
-
-            } else if (payload === "0") {
-                textElement.innerHTML = '<i class="bi bi-lock-fill me-1"></i> TERKUNCI';
+            } else if (statusText === "0") {
+                // Teks status diubah menjadi universal
+                textElement.innerText = "MATI / OFF";
                 textElement.className = "text-danger fw-bold m-0 tracking-wide";
                 boxElement.style.backgroundColor = "rgba(220, 53, 69, 0.1)"; 
                 boxElement.style.borderColor = "rgba(220, 53, 69, 0.2)";
@@ -249,19 +176,67 @@ if ($stmt_doors) {
                 connectionIndicator.className = "badge bg-success text-white py-2 px-3 shadow-sm rounded-pill";
                 connectionIndicator.innerHTML = '<i class="bi bi-wifi me-1"></i> Terhubung (Real-time)';
                 
-                mqttClient.subscribe("smartdoor/status/+");
+                // Subscribe ke status perangkat secara universal
+                mqttClient.subscribe("smartsystem/status/+");
             },
             onFailure: function (e) {
                 console.error("Gagal terhubung ke MQTT:", e);
                 connectionIndicator.className = "badge bg-danger text-white py-2 px-3 shadow-sm rounded-pill";
                 connectionIndicator.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> Koneksi Gagal';
-                
                 setTimeout(connectMQTT, 5000);
             }
         });
     }
 
-    window.addEventListener('load', connectMQTT);
+    connectMQTT();
+
+    function sendDeviceCommand(deviceId, actionValue, labelAction) {
+        const confirmColor = (actionValue === 1) ? '#198754' : '#dc3545'; 
+
+        Swal.fire({
+            title: 'Konfirmasi Tindakan',
+            text: `Apakah Anda yakin ingin ${labelAction} perangkat ini?`,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: confirmColor,
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: `Ya, ${labelAction}!`,
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                Swal.fire({
+                    title: 'Memproses...',
+                    text: `Sedang mengirim instruksi ${labelAction}...`,
+                    allowOutsideClick: false,
+                    didOpen: () => { Swal.showLoading(); }
+                });
+
+                const formData = new FormData();
+                formData.append('id_device', deviceId);
+                formData.append('action', actionValue);
+
+                // Fetch diarahkan ke endpoint control_device yang baru
+                fetch('api/devices/control_device', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        Swal.fire({
+                            icon: 'success', title: 'Berhasil!', text: data.message, timer: 1500, showConfirmButton: false
+                        });
+                    } else {
+                        Swal.fire('Gagal!', data.message, 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    Swal.fire('Error', 'Gagal menghubungi server.', 'error');
+                });
+            }
+        });
+    }
 </script>
 
 <?php include('includes/footer.php'); ?>

@@ -74,7 +74,7 @@ if(isset($_SESSION['is_login']) && $_SESSION['is_login'] == 'Y'){
                 <i class="bi bi-lock-fill lock-icon"></i>
             </div>
 
-            <h2 class="fw-bold mb-1 h3">Smart Door AES</h2>
+            <h2 class="fw-bold mb-1 h3">Smart System AES</h2>
             <p class="text-muted mb-4 small">Silakan login untuk melanjutkan ke dashboard.</p>
 
             <form id="loginForm" class="text-start">
@@ -121,7 +121,7 @@ if(isset($_SESSION['is_login']) && $_SESSION['is_login'] == 'Y'){
             formData.append('email', email);
             formData.append('password', password);
 
-            fetch('api/login/cek_login.php', {
+            fetch('api/login/cek_login', {
                 method: 'POST',
                 body: formData // Body menggunakan FormData, header otomatis menyesuaikan
             })

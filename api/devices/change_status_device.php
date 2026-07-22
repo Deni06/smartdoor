@@ -9,26 +9,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $status = $_POST['status'] ?? null;
 
     if ($id !== null && $status !== null) {
-        $sql = "UPDATE door SET status = ? WHERE id_door = ?";
+        $sql = "UPDATE device SET status = ? WHERE id_device = ?";
         $stmt = mysqli_prepare($koneksi, $sql);
-        
         if ($stmt) {            
             $stmt->bind_param("si", $status, $id);
-            
             if ($stmt->execute()) {
                 $response['success'] = true;
                 $statusText = ($status == '1') ? 'diaktifkan' : 'dinonaktifkan';
-                $response['message'] = "Pintu berhasil $statusText.";
-            } else {
-                $response['message'] = 'Gagal update: ' . $stmt->error;
+                $response['message'] = "Perangkat berhasil $statusText.";
             }
             $stmt->close();
         }
-    } else {
-        $response['message'] = 'ID atau Status tidak ditemukan.';
     }
-} else {
-    $response['message'] = 'Gunakan metode POST.';
 }
-
 echo json_encode($response);
+?>
